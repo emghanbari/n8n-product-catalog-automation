@@ -22,7 +22,7 @@
         -560,
         -176
       ],
-      "id": "4eb0d104-eab0-4ff8-8c41-63e82a262294",
+      "id": "5dd33ca0-10cb-4ac2-bd1d-9a816699fa7a",
       "name": "Upload Supplier Catalog"
     },
     {
@@ -37,7 +37,7 @@
         -16,
         -176
       ],
-      "id": "b942c44f-ba0c-4416-ae63-a0bab01d9c28",
+      "id": "7e0f1dc0-ec39-445e-8dce-d83523fc7944",
       "name": "Get Current Products",
       "executeOnce": true
     },
@@ -51,7 +51,7 @@
         240,
         -176
       ],
-      "id": "554246d3-4462-4ddd-a51e-8d608db889a6",
+      "id": "c4956000-c167-4c20-ac93-47c649ebb578",
       "name": "Compare Catalogs and Detect Changes"
     },
     {
@@ -115,7 +115,7 @@
         464,
         -176
       ],
-      "id": "f41adaba-aeed-4ed6-998e-5c1ad02ea9e1",
+      "id": "2c34f6a9-4e20-4026-a452-5ed31170711a",
       "name": "Requires Review?"
     },
     {
@@ -145,7 +145,7 @@
         720,
         -192
       ],
-      "id": "0497463d-6784-438e-9224-232985cc5104",
+      "id": "8575a85a-ba2a-42c2-ba5d-5e7d6f3aa852",
       "name": "Prepare Catalog Review"
     },
     {
@@ -161,7 +161,7 @@
         -512,
         128
       ],
-      "id": "801a4548-4570-45cb-9b2a-3478f183c4e1",
+      "id": "70274b4b-dc25-468c-8183-04f013b643e9",
       "name": "Generate Catalog Review Excel"
     },
     {
@@ -176,12 +176,12 @@
         -272,
         -176
       ],
-      "id": "a7e3ef8e-6144-4e1e-afd3-edc081804e05",
+      "id": "e795bdb6-46a2-49cd-9754-99f76fea30a3",
       "name": "Extract Supplier Excel"
     },
     {
       "parameters": {
-        "sendTo": "employee@example.com",
+        "sendTo": "reviewer@example.com",
         "subject": "Catalog Review – Approval Required",
         "emailType": "text",
         "message": "Hello,\n\nPlease review the product changes in the attached Excel file.\n\nFor each product, enter one of the following decisions\nin the review_decision column:\n\n- approved: Approve the proposed changes.\n- rejected: Reject the proposed changes.\n- needs_info: Request missing information from the supplier.\n\nThank you.",
@@ -199,7 +199,7 @@
         -288,
         128
       ],
-      "id": "b54bbbbc-868c-4d2b-9f4d-26f559adf6fd",
+      "id": "c75721a9-326a-4ed0-b96e-c72ff6548962",
       "name": "Email Catalog Review to Employee"
     }
   ],
