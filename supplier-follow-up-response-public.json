@@ -1,0 +1,135 @@
+{
+  "name": "Supplier Follow-up Response",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Stock confirmation",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "reported_stock",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "response_token"
+            },
+            {
+              "fieldLabel": "supplier_comment",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -256,
+        -96
+      ],
+      "id": "28cc8ab2-d705-4b96-9afc-66e0bc36df83",
+      "name": "Stock confirmation"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE catalog_followups\nSET reported_stock = $2,\n    supplier_comment = $3,\n    status = 'pending_review'\nWHERE response_token = $1::uuid\n  AND status = 'open'\n  AND reason = 'Stock missing'\n  AND reported_stock IS NULL\nRETURNING id AS followup_id,\n          product_id,\n          reported_stock,\n          supplier_comment,\n          status;",
+        "options": {
+          "queryReplacement": "={{ [$json.response_token, $json.reported_stock, $json.supplier_comment ?? \"\"] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -32,
+        -96
+      ],
+      "id": "191d012a-bb7f-4210-b645-4e204222027c",
+      "name": "Save Reported Stock"
+    },
+    {
+      "parameters": {
+        "formTitle": "Price confirmation",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "reported_price",
+              "fieldType": "number",
+              "fieldName": "reported_price",
+              "requiredField": true
+            },
+            {
+              "fieldType": "hiddenField",
+              "fieldName": "response_token"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -736,
+        -96
+      ],
+      "id": "e93a165e-b94a-42f3-84d4-5788a0bbaa0d",
+      "name": "Price confirmation"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE catalog_followups\nSET reported_price = $2::numeric,\n    supplier_comment = $3,\n    status = 'pending_review'\nWHERE response_token = $1::uuid\n  AND status = 'open'\n  AND reason = 'Price missing'\n  AND reported_price IS NULL\nRETURNING id AS followup_id,\n          product_id,\n          reported_price,\n          supplier_comment,\n          status;",
+        "options": {
+          "queryReplacement": "={{ [$json.response_token, $json.reported_price, $json.supplier_comment ?? ''] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -560,
+        -96
+      ],
+      "id": "9beab138-876d-4352-8a2b-b1b33052fa09",
+      "name": "Save Reported Price"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Stock confirmation": {
+      "main": [
+        [
+          {
+            "node": "Save Reported Stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Reported Stock": {
+      "main": [
+        []
+      ]
+    },
+    "Price confirmation": {
+      "main": [
+        [
+          {
+            "node": "Save Reported Price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
