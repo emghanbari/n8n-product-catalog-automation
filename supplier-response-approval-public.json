@@ -1,0 +1,207 @@
+{
+  "name": "Supplier Response Approval",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        -224
+      ],
+      "id": "44ef663c-da5f-44fb-864f-895f1c17917d",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    f.id AS followup_id,\n    f.product_id,\n    p.title AS product_title,\n    f.reason,\n    p.stock AS current_stock,\n    f.reported_stock,\n    p.price AS current_price,\n    f.reported_price,\n    f.supplier_comment,\n    f.status\nFROM catalog_followups f\nJOIN products p ON p.id = f.product_id\nWHERE f.status = 'pending_review';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -368,
+        -224
+      ],
+      "id": "c1101f8f-81e6-4941-a89c-2e254d29c1fa",
+      "name": "Get Pending Reviews"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0a7eee99-f491-46fc-bf22-0a40e537c0fc",
+              "name": "followup_id",
+              "value": "={{ $json.followup_id }}",
+              "type": "string"
+            },
+            {
+              "id": "60e968a2-e761-4917-8995-010b79e8c685",
+              "name": "product_id",
+              "value": "={{ $json.product_id }}",
+              "type": "number"
+            },
+            {
+              "id": "e5c86422-a041-45da-88a6-880f151cf50b",
+              "name": "product_title",
+              "value": "={{ $json.product_title }}",
+              "type": "string"
+            },
+            {
+              "id": "1e5588b3-3926-4f02-a766-e3ad54072f41",
+              "name": "current_stock",
+              "value": "={{ $json.current_stock }}",
+              "type": "number"
+            },
+            {
+              "id": "0cb16043-4eaf-4e8c-af39-ee89cbfad983",
+              "name": "reported_stock",
+              "value": "={{ $json.reported_stock }}",
+              "type": "number"
+            },
+            {
+              "id": "19ff9f24-c831-4dc3-9446-defa56733770",
+              "name": "review_decision",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "1c0b7992-eef5-422b-9aec-a31ac8cc3f7f",
+              "name": "supplier_comment",
+              "value": "={{ $json.supplier_comment ?? \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "74446fc3-2aa2-43cb-8953-78499f0b9bb5",
+              "name": "review_comment",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "5b4448b4-1c68-4bd9-b52a-b32bf7a95a6a",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            },
+            {
+              "id": "6ab23eea-ccb4-4a1a-a8d5-de04a1c3240c",
+              "name": "current_price",
+              "value": "={{ $json.current_price }}",
+              "type": "string"
+            },
+            {
+              "id": "a4f2b061-11fd-4ce3-854d-49b641cdd0d2",
+              "name": "reported_price",
+              "value": "={{ $json.reported_price }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -144,
+        -224
+      ],
+      "id": "c8995e65-99ea-4cc0-91db-e26f3573306d",
+      "name": "Prepare Supplier Review Rows"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "options": {
+          "fileName": "stock_review.xlsx"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        -224
+      ],
+      "id": "0483fb65-4281-493e-8566-378f52e1102e",
+      "name": "Generate Supplier Review Excel"
+    },
+    {
+      "parameters": {
+        "sendTo": "reviewer@example.com",
+        "subject": "Supplier Price and Stock Review – Approval Required",
+        "emailType": "text",
+        "message": "Hello,\n\nPlease review the attached Excel file. Each row is a separate request. Check the reason column to see whether to review the reported price or stock quantity.\n\nFor each row, compare the reported value with the current value and enter either \"approved\" or \"rejected\" in the review_decision column. You can add a note in the review_comment column.\n\nPlease reply to this email with the completed Excel file attached.\n\nThank you.",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -592,
+        16
+      ],
+      "id": "73e6ab25-5329-4ac6-9bf2-84381357c0e6",
+      "name": "Email Supplier Review to Employee"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Reviews": {
+      "main": [
+        [
+          {
+            "node": "Prepare Supplier Review Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Supplier Review Rows": {
+      "main": [
+        [
+          {
+            "node": "Generate Supplier Review Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Supplier Review Excel": {
+      "main": [
+        [
+          {
+            "node": "Email Supplier Review to Employee",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
