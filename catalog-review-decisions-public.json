@@ -3,32 +3,83 @@
   "nodes": [
     {
       "parameters": {
-        "formTitle": "Upload Reviewed Catalog",
-        "formFields": {
-          "values": [
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
             {
-              "fieldLabel": "Reviewed catalog file",
-              "fieldType": "file",
-              "fieldName": "review_file",
-              "requiredField": true
+              "id": "ebec57be-3e76-44fb-83b4-71ba3c40af9c",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "={{ $json.id }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
             }
-          ]
+          ],
+          "combinator": "and"
         },
         "options": {}
       },
-      "type": "n8n-nodes-base.formTrigger",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
       "position": [
-        -304,
+        384,
+        368
+      ],
+      "id": "29b3840b-4e8e-4d58-9a35-f88e086a8a3e",
+      "name": "New follow-up?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO catalog_followups (product_id, reason, status)\nVALUES ($1, $2, $3)\nON CONFLICT (product_id, reason)\nWHERE status IN ('open', 'pending_review')\nDO NOTHING\nRETURNING id, product_id, reason, status, response_token,\n    (\n        SELECT title\n        FROM products\n        WHERE products.id = catalog_followups.product_id\n    ) AS product_title;",
+        "options": {
+          "queryReplacement": "={{ [$json.product_id, $json.reason, $json.status] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        816,
+        112
+      ],
+      "id": "eae2207b-2435-4820-836e-e97821b56178",
+      "name": "Create Follow-up with Token"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "602caf54-5199-4e49-a50b-9a113bf13b1f",
+              "name": "employee_email",
+              "value": "={{ $('Receive Employee Review Email').item.json.from.value[0].address }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        144,
         -80
       ],
-      "id": "d959f21b-f55a-4e1e-b3e8-618f42783aa4",
-      "name": "On form submission"
+      "id": "f2da8e05-312c-4852-a59b-5b126ae169e4",
+      "name": "Add Employee Information"
     },
     {
       "parameters": {
         "operation": "xlsx",
-        "binaryPropertyName": "review_file",
+        "binaryPropertyName": "attachment_0",
         "options": {}
       },
       "type": "n8n-nodes-base.extractFromFile",
@@ -37,8 +88,8 @@
         -80,
         -80
       ],
-      "id": "46bd2839-ba13-498e-8e87-94952e34e064",
-      "name": "Extract from File"
+      "id": "b2814a5d-750e-4925-834f-168a02367bae",
+      "name": "Extract Catalog Review Decisions"
     },
     {
       "parameters": {
@@ -58,6 +109,24 @@
                 "type": "string",
                 "operation": "equals"
               }
+            },
+            {
+              "id": "28464ac1-54b4-4a18-a29d-8930990759cd",
+              "leftValue": "={{ $json.price_missing }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "99db7769-c85f-4f34-bdd7-0e360e023a08",
+              "leftValue": "={{ $json.stock_missing }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
             }
           ],
           "combinator": "and"
@@ -67,11 +136,11 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        144,
+        368,
         -80
       ],
-      "id": "b8437b95-8f09-4e60-92c2-0ace0a4a2508",
-      "name": "If"
+      "id": "fefd3c83-6b44-4ded-ae90-e41c1873a8ef",
+      "name": "Catalog Change Approved?"
     },
     {
       "parameters": {
@@ -92,8 +161,14 @@
             {
               "id": "e0122a86-3799-4b21-b380-047e28ebf1b0",
               "name": "stock",
-              "value": "={{ $json.new_stock == null || String($json.new_stock).trim() === '' ? $json.old_stock : $json.new_stock }}",
+              "value": "={{ $json.new_stock }}",
               "type": "number"
+            },
+            {
+              "id": "fae07213-353d-47dd-882b-f5ccbe77b10f",
+              "name": "employee_email",
+              "value": "={{ $json.employee_email }}",
+              "type": "string"
             }
           ]
         },
@@ -102,131 +177,243 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        368,
+        592,
         -96
       ],
-      "id": "fd327f34-14ef-45d2-b980-326797a85ecc",
-      "name": "Edit Fields"
+      "id": "52ea1d34-0591-4143-9e34-3f2511936d11",
+      "name": "Prepare Approved Product Update"
     },
     {
       "parameters": {
-        "operation": "update",
-        "schema": {
-          "__rl": true,
-          "mode": "list",
-          "value": "public"
-        },
-        "table": {
-          "__rl": true,
-          "value": "products",
-          "mode": "list",
-          "cachedResultName": "products"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "id": "={{ $json.id }}",
-            "price": "={{ $json.price }}",
-            "stock": "={{ $json.stock }}"
-          },
-          "matchingColumns": [
-            "id"
-          ],
-          "schema": [
-            {
-              "id": "id",
-              "displayName": "id",
-              "required": true,
-              "defaultMatch": true,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": true,
-              "removed": false
-            },
-            {
-              "id": "title",
-              "displayName": "title",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true,
-              "removed": true
-            },
-            {
-              "id": "price",
-              "displayName": "price",
-              "required": true,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "stock",
-              "displayName": "stock",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "number",
-              "canBeUsedToMatch": true
-            }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
-        },
-        "options": {}
+        "operation": "executeQuery",
+        "query": "WITH old_data AS (\n    SELECT id, price AS old_price, stock AS old_stock\n    FROM products\n    WHERE id = $1\n    FOR UPDATE\n),\nupdated_product AS (\n    UPDATE products p\n    SET price = $2,\n        stock = $3\n    FROM old_data d\n    WHERE p.id = d.id\n    RETURNING p.id,\n              d.old_price,\n              p.price AS new_price,\n              d.old_stock,\n              p.stock AS new_stock\n),\nlogged_changes AS (\n    INSERT INTO catalog_change_history (\n        product_id, field_name,\n        old_value, new_value, changed_by\n    )\n    SELECT id, 'price', old_price, new_price, $4\n    FROM updated_product\n    WHERE old_price IS DISTINCT FROM new_price\n\n    UNION ALL\n\n    SELECT id, 'stock', old_stock, new_stock, $4\n    FROM updated_product\n    WHERE old_stock IS DISTINCT FROM new_stock\n)\nSELECT * FROM updated_product;",
+        "options": {
+          "queryReplacement": "={{ [$json.id, $json.price, $json.stock, $json.employee_email] }}"
+        }
       },
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        592,
+        816,
         -96
       ],
-      "id": "aa4f1c7a-cea0-4564-a353-97fd46beb4d7",
-      "name": "Update rows in a table"
+      "id": "a6d8030e-e720-4ea5-89af-f1c66c9f9875",
+      "name": "Update Product and Log Changes"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e301597d-d8a9-41d7-924c-95890d1708a1",
+              "leftValue": "needs_info",
+              "rightValue": "={{ $json.review_decision }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        384,
+        128
+      ],
+      "id": "3a2b9003-7bf6-46a1-a057-fa7d7119a94a",
+      "name": "Needs Supplier Information?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "084ffb29-9035-4b17-882a-24391f6a125d",
+              "name": "product_id",
+              "value": "={{ $json.id }}",
+              "type": "number"
+            },
+            {
+              "id": "9aa83f03-36b7-487f-9a84-42e7d082bbef",
+              "name": "reason",
+              "value": "={{ $json.review_reason }}",
+              "type": "string"
+            },
+            {
+              "id": "9c4fbacd-d94d-4517-970e-08640e43c001",
+              "name": "status",
+              "value": "open",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        592,
+        112
+      ],
+      "id": "136ba6cc-550a-4384-b982-316d24bcf6fb",
+      "name": "Prepare Supplier Follow-up"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "in:inbox from:reviewer@example.com subject:\"Catalog Review\" has:attachment filename:xlsx"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -352,
+        -80
+      ],
+      "id": "d1c78145-5226-4ec7-bc0f-d23feea1ee59",
+      "name": "Receive Employee Review Email"
+    },
+    {
+      "parameters": {
+        "sendTo": "supplier@example.com",
+        "subject": "={{ $json.reason }} – {{ $json.product_title }}",
+        "message": "=<p>Hello,</p>\n\n<p>We are updating our product catalog and need your help confirming the following details.</p>\n\n<p>\n  <strong>Product name:</strong> {{ $json.product_title }}<br>\n  <strong>Product ID:</strong> {{ $json.product_id }}<br>\n  <strong>Request reference:</strong> #{{ $json.id }}<br>\n  <strong>Reason:</strong> {{ $json.reason }}\n</p>\n\n<p>{{ $json.reason === 'Price missing' ? 'Please confirm the current price for this product.' : $json.reason === 'Stock missing' ? 'Please confirm the current stock quantity for this product.' : 'Please provide the missing information listed above.' }}</p>\n\n<p>\n  <a href=\"{{ $json.reason === 'Price missing' ? 'https://example.com/form/price' : 'https://example.com/form/stock' }}?response_token={{ encodeURIComponent($json.response_token) }}\">{{ $json.reason === 'Price missing' ? 'Confirm price' : 'Confirm stock quantity' }}</a>\n</p>\n\n<p>Thank you for your help.</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        608,
+        352
+      ],
+      "id": "6d4b8a8f-4943-4bce-89cd-9924e1d77c31",
+      "name": "Send Supplier Follow-up Email"
     }
   ],
   "pinData": {},
   "connections": {
-    "On form submission": {
+    "New follow-up?": {
       "main": [
         [
           {
-            "node": "Extract from File",
+            "node": "Send Supplier Follow-up Email",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Extract from File": {
+    "Create Follow-up with Token": {
       "main": [
         [
           {
-            "node": "If",
+            "node": "New follow-up?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "If": {
+    "Add Employee Information": {
       "main": [
         [
           {
-            "node": "Edit Fields",
+            "node": "Catalog Change Approved?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Edit Fields": {
+    "Extract Catalog Review Decisions": {
       "main": [
         [
           {
-            "node": "Update rows in a table",
+            "node": "Add Employee Information",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catalog Change Approved?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Approved Product Update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs Supplier Information?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Approved Product Update": {
+      "main": [
+        [
+          {
+            "node": "Update Product and Log Changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Supplier Information?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Supplier Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Supplier Follow-up": {
+      "main": [
+        [
+          {
+            "node": "Create Follow-up with Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Employee Review Email": {
+      "main": [
+        [
+          {
+            "node": "Extract Catalog Review Decisions",
             "type": "main",
             "index": 0
           }
@@ -239,11 +426,6 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "c7952ea0-d071-46b0-b1b3-d691fba04eb5",
-  "meta": {
-    "templateCredsSetupCompleted": true
-  },
   "nodeGroups": [],
-  "id": "6r6ASGFT6BCgcOSh",
   "tags": []
 }
