@@ -1,0 +1,350 @@
+{
+  "name": "Process Price and Stock Review Decisions",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO catalog_followups (product_id, reason, status)\nSELECT product_id, reason, 'open'\nFROM catalog_followups\nWHERE id = $1\n  AND status = 'rejected'\nON CONFLICT (product_id, reason)\nWHERE status IN ('open', 'pending_review')\nDO NOTHING\nRETURNING id, product_id, reason, status, response_token,\n    (\n        SELECT title\n        FROM products\n        WHERE products.id = catalog_followups.product_id\n    ) AS product_title;",
+        "options": {
+          "queryReplacement": "={{ [$json.id] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        176,
+        128
+      ],
+      "id": "0d76c826-4d90-4ac4-a016-bf36ae2e1dd2",
+      "name": "Create Correction Follow-up"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b8d4478e-e86b-4a6e-9f00-ccbf92d61dee",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        368,
+        128
+      ],
+      "id": "57dc756f-241a-4cfb-8a84-bbe473bc6b83",
+      "name": "New Correction Follow-up?"
+    },
+    {
+      "parameters": {
+        "sendTo": "supplier@example.com",
+        "subject": "={{ $json.reason === 'Price missing' ? 'Price' : 'Stock' }} Correction Required - {{ $json.product_title }}",
+        "emailType": "text",
+        "message": "=Hello,\n\nWe reviewed your previous submission for {{ $json.product_title }}.\nPlease verify and resubmit the {{ $json.reason === 'Price missing' ? 'unit price' : 'stock quantity' }} using the link below.\n{{ $json.reason === 'Price missing' ? 'https://example.com/form/price' : 'https://example.com/form/stock' }}?response_token={{ encodeURIComponent($json.response_token) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -272,
+        352
+      ],
+      "id": "0dd87888-8c4c-45c3-b30c-81ee1f0831a6",
+      "name": "Email Supplier for Correction."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8b9b0191-2067-49de-81a8-051a06a1a0b2",
+              "name": "employee_email",
+              "value": "={{ $('Receive Price and Stock Review Email').first().json.headers.from.match(/<([^>]+)>/)?.[1] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        176,
+        -128
+      ],
+      "id": "7e652be1-2f58-4947-94fd-d740b1b5b8f2",
+      "name": "Add Employee Information"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "=in:inbox from:reviewer@example.com subject:\"Supplier Price and Stock Review\" has:attachment {filename:review_decision.xlsx filename:stock_review.xlsx}"
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -256,
+        -128
+      ],
+      "id": "33ae00c8-e1a2-4b98-b01b-3bdd3ae9cab1",
+      "name": "Receive Price and Stock Review Email"
+    },
+    {
+      "parameters": {
+        "operation": "xlsx",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -48,
+        -128
+      ],
+      "id": "54fe6825-3d94-4e85-8ece-797702e1dcbd",
+      "name": "Extract Price and Stock Review Decisions"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6c2cb4e5-f38e-47d3-9797-f5bf74912b79",
+              "leftValue": "={{ $json.review_decision }}",
+              "rightValue": "approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        400,
+        -128
+      ],
+      "id": "0a2949a9-b476-41c9-8b75-3f8187665a69",
+      "name": "Review Approved?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH old_data AS (\n    SELECT\n        f.id AS followup_id,\n        p.id AS product_id,\n        f.reason,\n        p.price AS old_price,\n        p.stock AS old_stock,\n        f.reported_price,\n        f.reported_stock\n    FROM catalog_followups f\n    JOIN products p ON p.id = f.product_id\n    WHERE f.id = $1\n      AND f.status = 'pending_review'\n      AND (\n          (f.reason = 'Price missing' AND f.reported_price IS NOT NULL)\n          OR\n          (f.reason = 'Stock missing' AND f.reported_stock IS NOT NULL)\n      )\n    FOR UPDATE OF f, p\n),\nupdated_product AS (\n    UPDATE products p\n    SET\n        price = CASE\n            WHEN d.reason = 'Price missing' THEN d.reported_price\n            ELSE p.price\n        END,\n        stock = CASE\n            WHEN d.reason = 'Stock missing' THEN d.reported_stock\n            ELSE p.stock\n        END\n    FROM old_data d\n    WHERE p.id = d.product_id\n    RETURNING\n        d.followup_id,\n        p.id AS product_id,\n        d.reason,\n        d.old_price,\n        p.price AS new_price,\n        d.old_stock,\n        p.stock AS new_stock\n),\nlogged_change AS (\n    INSERT INTO catalog_change_history (\n        product_id, followup_id, field_name,\n        old_value, new_value, changed_by\n    )\n    SELECT product_id, followup_id, 'price', old_price, new_price, $3\n    FROM updated_product\n    WHERE reason = 'Price missing' AND old_price IS DISTINCT FROM new_price\n\n    UNION ALL\n\n    SELECT product_id, followup_id, 'stock', old_stock, new_stock, $3\n    FROM updated_product\n    WHERE reason = 'Stock missing' AND old_stock IS DISTINCT FROM new_stock\n)\nUPDATE catalog_followups f\nSET status = 'closed',\n    review_comment = $2\nFROM updated_product u\nWHERE f.id = u.followup_id\nRETURNING\n    f.id AS followup_id,\n    f.product_id,\n    f.status,\n    u.old_price,\n    u.new_price,\n    u.old_stock,\n    u.new_stock;",
+        "options": {
+          "queryReplacement": "={{ [$json.followup_id, $json.review_comment, $json.employee_email] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        624,
+        -144
+      ],
+      "id": "d74b502b-5bf1-4f28-8ecf-2d9f220ebf36",
+      "name": "Apply Approved Change and Close Follow-up"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d3b5b65e-7a09-47e9-9336-93d3ad61224f",
+              "leftValue": "={{ $json.review_decision }}",
+              "rightValue": "rejected",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -256,
+        144
+      ],
+      "id": "c868b094-fd37-46e5-b57c-e4e6096db2b7",
+      "name": "Review Rejected?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE catalog_followups\nSET status = 'rejected',\n    review_comment = $2\nWHERE id = $1\n  AND status = 'pending_review'\n  AND reason IN ('Stock missing', 'Price missing')\nRETURNING id, product_id, reason, reported_price, reported_stock,\n          review_comment, status;",
+        "options": {
+          "queryReplacement": "={{ [$json.followup_id, $json.review_comment ?? \"\"] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -32,
+        128
+      ],
+      "id": "e131c1c7-6f6e-4dfd-921c-71c1b6eaffc3",
+      "name": "Reject Supplier Response"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Create Correction Follow-up": {
+      "main": [
+        [
+          {
+            "node": "New Correction Follow-up?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Correction Follow-up?": {
+      "main": [
+        [
+          {
+            "node": "Email Supplier for Correction.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Supplier for Correction.": {
+      "main": [
+        []
+      ]
+    },
+    "Add Employee Information": {
+      "main": [
+        [
+          {
+            "node": "Review Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Price and Stock Review Email": {
+      "main": [
+        [
+          {
+            "node": "Extract Price and Stock Review Decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Price and Stock Review Decisions": {
+      "main": [
+        [
+          {
+            "node": "Add Employee Information",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Approved?": {
+      "main": [
+        [
+          {
+            "node": "Apply Approved Change and Close Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Review Rejected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Rejected?": {
+      "main": [
+        [
+          {
+            "node": "Reject Supplier Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reject Supplier Response": {
+      "main": [
+        [
+          {
+            "node": "Create Correction Follow-up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
