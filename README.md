@@ -1,98 +1,50 @@
 # Product Catalog Automation with n8n and PostgreSQL
 
-🚧 **Work in Progress**
+Six n8n workflows compare supplier prices and stock levels with a PostgreSQL catalog. An employee reviews changes in Excel and replies by email. When a value is missing, the supplier receives a form for that specific request. Approved changes are applied to the catalog and recorded in its change history.
 
-This project automates the comparison and review of supplier
-catalog updates using n8n and PostgreSQL.
+## Workflows
 
-It detects price changes, stock changes, and missing product
-information, generates an Excel review file, and automatically
-sends it to the responsible employee by email.
-
-## Features
-
-- Excel-based supplier catalog processing
-- Automated comparison with PostgreSQL catalog data
-- Detection of price and stock changes
-- Detection of missing prices and stock quantities
-- Automatic generation of Excel review files
-- Automated email notifications
-- Human-in-the-loop review process
-
-## Workflow
-
-```mermaid
-flowchart TD
-    A[Upload Supplier Excel] --> B[Extract Product Data]
-    B --> C[Get Current Products from PostgreSQL]
-    C --> D[Compare Catalogs]
-    D --> E{Requires Review?}
-    E -->|Yes| F[Prepare Review Data]
-    F --> G[Generate Excel File]
-    G --> H[Email Review to Employee]
-    E -->|No| I[End]
-```
-
-## Technologies
-
-- n8n
-- PostgreSQL
-- SQL
-- JavaScript
-- Microsoft Excel
-- Gmail
+| Workflow file | What it does |
+|---|---|
+| `initialize-catalog-public.json` | Creates the products, follow-up and change-history tables and the indexes used to prevent duplicate active requests. |
+| `supplier-catalog-update-public.json` | Reads the supplier workbook, matches products by ID and emails the rows requiring review as `catalog_review.xlsx`. |
+| `catalog-review-decisions-public.json` | Reads the employee's Excel reply, applies approved changes with complete values and opens supplier requests for rows marked `needs_info`. |
+| `supplier-follow-up-response-public.json` | Receives a price or stock value through a token-linked form and marks the matching open request as pending review. |
+| `supplier-response-approval-public.json` | Runs manually and emails pending supplier responses to the employee as `stock_review.xlsx`. |
+| `process-price-and-stock-review-decisions-public.json` | Processes the second review. Approval updates the product and closes the request. Rejection starts a correction request for the supplier. |
 
 ## Setup
 
-1. Import the workflow JSON files into n8n.
-2. Configure your PostgreSQL credentials.
-3. Use the same database for all workflows.
-4. Configure Gmail credentials and the review recipient.
-5. Initialize the products table and populate it with the
-   initial catalog data.
+1. Import all six `-public.json` files into n8n. Connect every PostgreSQL node to the same demo database and configure the Gmail credentials for both sending and receiving mail.
+2. Replace `reviewer@example.com` in the email recipients and Gmail sender filters with the reviewing employee's address. Replace `supplier@example.com` with the supplier test address.
+3. Publish the supplier response forms. Copy their production URLs into the supplier emails in both decision-processing workflows, replacing the price and stock placeholder URLs. Keep the `response_token` query parameter in both links.
+4. Enable the Gmail triggers and publish the supplier upload form. Run **Initialize Catalog** once.
+5. For the sample run, execute the following SQL in the same fresh demo database. Existing product IDs are skipped.
 
-## How to Run
+```sql
+INSERT INTO public.products (id, title, price, stock)
+VALUES
+    (78, 'Apple MacBook Pro 14 Inch Space Grey', 2499.99, 24),
+    (79, 'Asus Zenbook Pro Dual Screen Laptop', 1799.99, 45),
+    (82, 'New DELL XPS 13 9300 Laptop', 1499.99, 74),
+    (81, 'Lenovo Yoga 920', 1099.99, 50)
+ON CONFLICT (id) DO NOTHING;
+```
 
-1. Run `initialize-catalog-public.json` to create the
-   products table if required.
-2. Open `supplier-catalog-update-public.json`.
-3. Upload the supplier's Excel file containing the following columns:
-   - `id`
-   - `title`
-   - `price`
-   - `stock`
-4. The workflow compares the supplier data with the current
-   catalog stored in PostgreSQL.
-5. Products requiring review are included in
-   `catalog_review.xlsx`.
-6. The generated Excel file is automatically sent to
-   the responsible employee by email.
-7. The employee reviews the proposed changes.
+## Run the four-product example
 
-## Project Status
+1. Upload [supplier_update_test.xlsx](supplier_update_test.xlsx) through the supplier catalog form. The expected first report contains three rows.
+2. Reply to the **Catalog Review – Approval Required** email from the configured reviewer address. Attach the completed report. For this sample, [catalog_review_test.xlsx](catalog_review_test.xlsx) is a ready-to-use first reply.
 
-### Implemented and Tested
+| Product | Supplier update | Sample decision |
+|---|---|---|
+| 78 · Apple | Price rises from 2499.99 to 2599.99 and stock from 24 to 30 | `approved` applies both changes |
+| 79 · Asus | Price and stock are unchanged | Omitted from the report |
+| 82 · Dell | Stock is missing | `needs_info` requests a stock quantity |
+| 81 · Lenovo | Price is missing | `needs_info` requests a price |
 
-- Excel file processing
-- Catalog comparison
-- Price and stock change detection
-- Missing information detection
-- Excel review file generation
-- Automated review emails
+3. Open the links in the supplier emails and submit the missing values. Run **Supplier Response Approval** to generate a workbook containing the pending responses.
+4. Reply to **Supplier Price and Stock Review – Approval Required** with the generated `stock_review.xlsx`. Keep its follow-up IDs and enter `approved` or `rejected` in `review_decision`. The final workflow uses those IDs to process each decision.
+5. Inspect `products` for current values, `catalog_followups` for request status and `catalog_change_history` for the recorded changes.
 
-### In Development
-
-- Automated supplier follow-up for missing information
-- Supplier response and correction workflows
-- Employee approval and rejection workflows
-- Catalog updates based on approved decisions
-- Audit logging with old and new values, timestamps,
-  and employee information
-- End-to-end testing
-
-## Project Objective
-
-The objective is to reduce manual catalog maintenance,
-improve product data quality, and automate communication
-between suppliers and employees while maintaining human
-control over catalog updates.
+The repository also includes `catalog_current.json`, a catalog sample from an earlier version. The current comparison workflow reads its baseline from PostgreSQL.
