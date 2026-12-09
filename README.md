@@ -2,6 +2,12 @@
 
 Six n8n workflows compare supplier prices and stock levels with a PostgreSQL catalog. An employee reviews changes in Excel and replies by email. When a value is missing, the supplier receives a form for that specific request. Approved changes are applied to the catalog and recorded in its change history.
 
+<img width="2183" height="1041" alt="image" src="https://github.com/user-attachments/assets/f18aec5a-5343-4d92-962a-fda8a3bffa0e" />
+*The workflow compares supplier prices and stock levels with PostgreSQL and emails an Excel report to the reviewer.*
+
+<img width="2199" height="1286" alt="image" src="https://github.com/user-attachments/assets/2d4ffbab-f5dd-44df-ba9e-16b559b73b4c" />
+*Approved changes update the product catalog and its change history. Rows marked `needs_info` trigger a follow-up email asking the supplier for the missing price or stock quantity.*
+
 ## Workflows
 
 | Workflow file | What it does |
